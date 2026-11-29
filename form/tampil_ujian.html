@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ruang Ujian Terawasi</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            user-select: none; /* Mencegah blok teks */
+            -webkit-user-select: none;
+        }
+        body, html {
+            height: 100%;
+            overflow: hidden;
+            background: #0f172a;
+        }
+        /* Header Pengawas di Atas */
+        .exam-header {
+            height: 56px;
+            background: #0f172a;
+            color: #ffffff;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 16px;
+            border-bottom: 2px solid #1e3a8a;
+            font-size: 13px;
+        }
+        .exam-info strong {
+            color: #38bdf8;
+            font-size: 15px;
+            display: block;
+        }
+        .exam-stats {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .badge-timer {
+            background: #1e293b;
+            border: 1px solid #334155;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-weight: 700;
+            color: #fbbf24;
+            font-size: 14px;
+        }
+        .badge-warning {
+            background: #7f1d1d;
+            color: #fca5a5;
+            padding: 6px 10px;
+            border-radius: 8px;
+            font-weight: 700;
+        }
+        .btn-selesai {
+            background: #16a34a;
+            color: white;
+            border: none;
+            padding: 7px 14px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        /* Area Iframe Google Form */
+        .iframe-container {
+            width: 100%;
+            height: calc(100% - 56px);
+            background: #ffffff;
+        }
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+        /* Layar Overlay (Mulai, Peringatan, dan Terkunci) */
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.97);
+            color: #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            padding: 20px;
+            text-align: center;
+        }
+        .overlay-box {
+            max-width: 460px;
+            width: 100%;
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 20px;
+            padding: 32px 24px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+        .overlay-box h2 {
+            font-size: 22px;
+            margin-bottom: 12px;
+        }
+        .overlay-box p {
+            font-size: 14px;
+            color: #cbd5e1;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+        .rules-list {
+            text-align: left;
+            background: #0f172a;
+            padding: 14px 18px;
+            border-radius: 12px;
+            font-size: 13px;
+            color: #94a3b8;
+            margin-bottom: 24px;
+            line-height: 1.6;
+        }
+        .rules-list li {
+            margin-bottom: 6px;
+            margin-left: 16px;
+        }
+        .btn-primary {
+            background: #2563eb;
+            color: #ffffff;
+            border: none;
+            padding: 13px 24px;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+        }
+        .btn-danger {
+            background: #dc2626;
+        }
+        .pin-input {
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #475569;
+            background: #0f172a;
+            color: #fff;
+            text-align: center;
+            font-size: 16px;
+            letter-spacing: 4px;
+            margin-bottom: 12px;
+        }
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body oncontextmenu="return false;">
+
+    <!-- Header Informasi & Pengawasan -->
+    <div class="exam-header">
+        <div class="exam-info">
+            <strong id="header-mapel">Memuat Mata Pelajaran...</strong>
+            <span id="header-kelas">Kelas</span>
+        </div>
+        <div class="exam-stats">
+            <div class="badge-warning">Pelanggaran: <span id="jumlah-pelanggaran">0</span>/3</div>
+            <div class="badge-timer" id="timer-display">00:00</div>
+            <button class="btn-selesai" onclick="konfirmasiKeluar()">Selesai</button>
+        </div>
+    </div>
+
+    <!-- Container Google Form -->
+    <div class="iframe-container">
+        <iframe id="gform-frame" src=""></iframe>
+    </div>
+
+    <!-- 1. Overlay Persiapan Sebelum Mulai (Wajib Fullscreen) -->
+    <div id="overlay-start" class="overlay">
+        <div class="overlay-box">
+            <h2 id="start-mapel">Persiapan Ujian</h2>
+            <p id="start-kelas" style="color:#38bdf8; font-weight:600; margin-bottom:14px;"></p>
+            <ul class="rules-list">
+                <li>Ujian akan berjalan dalam mode <strong>Layar Penuh (Fullscreen)</strong>.</li>
+                <li>Dilarang berpindah tab, membuka aplikasi lain, atau membagi layar (split-screen).</li>
+                <li>Keluar dari layar penuh atau membuka notifikasi akan dihitung sebagai <strong>Pelanggaran</strong>.</li>
+                <li><strong>3 kali pelanggaran</strong> akan mengunci halaman ujian secara otomatis.</li>
+            </ul>
+            <button class="btn-primary" onclick="mulaiUjian()">Saya Mengerti & Mulai Ujian</button>
+        </div>
+    </div>
+
+    <!-- 2. Overlay Peringatan Pelanggaran (Pelanggaran ke-1 & ke-2) -->
+    <div id="overlay-warning" class="overlay hidden">
+        <div class="overlay-box" style="border-color: #f59e0b;">
+            <h2 style="color: #fbbf24;">⚠️ Peringatan Pelanggaran!</h2>
+            <p id="warning-reason">Sistem mendeteksi Anda meninggalkan layar ujian atau keluar dari mode layar penuh.</p>
+            <p style="font-weight:700; color:#fca5a5;">Total Pelanggaran: <span id="warning-count">1</span> dari 3</p>
+            <button class="btn-primary" onclick="kembaliKeUjian()">Kembali ke Layar Penuh & Lanjutkan</button>
+        </div>
+    </div>
+
+    <!-- 3. Overlay Terkunci Permanen (Pelanggaran ke-3 atau Waktu Habis) -->
+    <div id="overlay-locked" class="overlay hidden">
+        <div class="overlay-box" style="border-color: #ef4444;">
+            <h2 style="color: #f87171;" id="lock-title">🔒 Halaman Ujian Terkunci</h2>
+            <p id="lock-desc">Anda telah mencapai batas maksimal pelanggaran (3 kali). Silakan lapor kepada pengawas ruang ujian untuk membuka kunci.</p>
+            <input type="password" id="pin-pengawas" class="pin-input" placeholder="PIN PENGAWAS">
+            <button class="btn-primary btn-danger" onclick="bukaKunciPengawas()">Buka Kunci (Khusus Pengawas)</button>
+        </div>
+    </div>
+
+    <script>
+        // KONFIGURASI KEAMANAN
+        const PIN_PENGAWAS = "12345"; // Ganti PIN ini untuk membuka kunci jika siswa terblokir
+        const MAKS_PELANGGARAN = 3;
+
+        let pelanggaran = 0;
+        let ujianAktif = false;
+        let ujianTerkunci = false;
+        let sisaDetik = 5400; // Default 90 menit
+        let timerInterval;
+
+        // Ambil parameter dari URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const mapel = urlParams.get('mapel') || 'Ujian Online';
+        const kelas = urlParams.get('kelas') || 'Umum';
+        const durasiMenit = parseInt(urlParams.get('durasi')) || 90;
+        const encodedUrl = urlParams.get('url');
+
+        // Tampilkan informasi ke UI
+        document.getElementById('header-mapel').textContent = mapel;
+        document.getElementById('header-kelas').textContent = kelas;
+        document.getElementById('start-mapel').textContent = mapel;
+        document.getElementById('start-kelas').textContent = `${kelas} • Durasi ${durasiMenit} Menit`;
+        sisaDetik = durasiMenit * 60;
+
+        let targetGform = "";
+        if (encodedUrl) {
+            try {
+                targetGform = atob(encodedUrl);
+            } catch (e) {
+                alert("Link ujian tidak valid!");
+            }
+        } else {
+            alert("Tidak ada ujian yang dipilih. Kembali ke halaman utama.");
+            window.location.href = "index.html";
+        }
+
+        // Fungsi mengaktifkan Fullscreen
+        function aktifkanFullscreen() {
+            const elem = document.documentElement;
+            if (elem.requestFullscreen) {
+                elem.requestFullscreen().catch(() => {});
+            } else if (elem.webkitRequestFullscreen) {
+                elem.webkitRequestFullscreen();
+            } else if (elem.msRequestFullscreen) {
+                elem.msRequestFullscreen();
+            }
+        }
+
+        // Mulai Ujian
+        function mulaiUjian() {
+            aktifkanFullscreen();
+            document.getElementById('gform-frame').src = targetGform;
+            document.getElementById('overlay-start').classList.add('hidden');
+            ujianAktif = true;
+            mulaiTimer();
+        }
+
+        // Timer Hitung Mundur
+        function mulaiTimer() {
+            updateTampilanTimer();
+            timerInterval = setInterval(() => {
+                if (!ujianAktif || ujianTerkunci) return;
+                sisaDetik--;
+                updateTampilanTimer();
+
+                if (sisaDetik <= 0) {
+                    clearInterval(timerInterval);
+                    kunciUjian("⏰ Waktu Ujian Habis", "Waktu pengerjaan ujian telah berakhir. Pastikan Anda sudah menekan tombol Kirim (Submit) pada formulir.");
+                }
+            }, 1000);
+        }
+
+        function updateTampilanTimer() {
+            const jam = Math.floor(sisaDetik / 3600);
+            const menit = Math.floor((sisaDetik % 3600) / 60);
+            const detik = sisaDetik % 60;
+            const format = (n) => n.toString().padStart(2, '0');
+            document.getElementById('timer-display').textContent = 
+                jam > 0 ? `${format(jam)}:${format(menit)}:${format(detik)}` : `${format(menit)}:${format(detik)}`;
+        }
+
+        // Sistem Pencatat Pelanggaran
+        function catatPelanggaran(alasan) {
+            if (!ujianAktif || ujianTerkunci) return;
+
+            pelanggaran++;
+            document.getElementById('jumlah-pelanggaran').textContent = pelanggaran;
+
+            if (pelanggaran >= MAKS_PELANGGARAN) {
+                kunciUjian("🔒 Halaman Ujian Terkunci", `Terdeteksi pelanggaran ke-${pelanggaran} (${alasan}). Akses soal ditutup sementara.`);
+            } else {
+                document.getElementById('warning-reason').textContent = `Alasan: ${alasan}. Jangan tinggalkan halaman ini selama ujian berlangsung!`;
+                document.getElementById('warning-count').textContent = pelanggaran;
+                document.getElementById('overlay-warning').classList.remove('hidden');
+            }
+        }
+
+        function kembaliKeUjian() {
+            aktifkanFullscreen();
+            document.getElementById('overlay-warning').classList.add('hidden');
+        }
+
+        function kunciUjian(judul, deskripsi) {
+            ujianTerkunci = true;
+            document.getElementById('overlay-warning').classList.add('hidden');
+            document.getElementById('lock-title').textContent = judul;
+            document.getElementById('lock-desc').textContent = deskripsi;
+            document.getElementById('overlay-locked').classList.remove('hidden');
+        }
+
+        function bukaKunciPengawas() {
+            const inputPin = document.getElementById('pin-pengawas').value;
+            if (inputPin === PIN_PENGAWAS) {
+                pelanggaran = 0;
+                ujianTerkunci = false;
+                document.getElementById('jumlah-pelanggaran').textContent = "0";
+                document.getElementById('pin-pengawas').value = "";
+                document.getElementById('overlay-locked').classList.add('hidden');
+                aktifkanFullscreen();
+            } else {
+                alert("PIN Pengawas salah!");
+            }
+        }
+
+        // 1. Deteksi Pindah Tab / Minimize / Buka Aplikasi Lain (HP & Laptop)
+        document.addEventListener("visibilitychange", () => {
+            if (document.hidden && ujianAktif && !ujianTerkunci) {
+                catatPelanggaran("Berpindah tab atau membuka aplikasi lain");
+            }
+        });
+
+        // 2. Deteksi Kehilangan Fokus Jendela (Split Screen / Pop-up Notifikasi)
+        window.addEventListener("blur", () => {
+            // Beri jeda singkat 300ms agar klik di dalam iframe Google Form tidak dianggap blur keluar
+            setTimeout(() => {
+                if (document.activeElement.tagName !== "IFRAME" && ujianAktif && !ujianTerkunci) {
+                    catatPelanggaran("Membuka jendela lain / keluar fokus layar");
+                }
+            }, 300);
+        });
+
+        // 3. Deteksi Keluar dari Mode Fullscreen
+        document.addEventListener("fullscreenchange", () => {
+            if (!document.fullscreenElement && ujianAktif && !ujianTerkunci) {
+                catatPelanggaran("Keluar dari mode layar penuh (Fullscreen)");
+            }
+        });
+
+        // 4. Blokir Tombol Pintasan Keyboard (Copy, Paste, Inspect, Screenshot)
+        document.addEventListener("keydown", (e) => {
+            if (
+                e.key === "F12" ||
+                e.key === "PrintScreen" ||
+                (e.ctrlKey && ["c", "v", "x", "u", "s", "p", "a"].includes(e.key.toLowerCase())) ||
+                (e.ctrlKey && e.shiftKey && ["i", "j", "c"].includes(e.key.toLowerCase()))
+            ) {
+                e.preventDefault();
+                catatPelanggaran("Mencoba menggunakan pintasan keyboard terlarang");
+            }
+        });
+
+        // Konfirmasi Selesai Ujian
+        function konfirmasiKeluar() {
+            const yakin = confirm("Apakah Anda yakin sudah menekan tombol KIRIM (SUBMIT) di Google Form dan ingin mengakhiri ujian?");
+            if (yakin) {
+                ujianAktif = false;
+                if (document.fullscreenElement) {
+                    document.exitFullscreen().catch(() => {});
+                }
+                window.location.href = "index.html";
+            }
+        }
+    </script>
+</body>
+</html>
